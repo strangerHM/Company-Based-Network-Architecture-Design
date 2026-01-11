@@ -1,0 +1,311 @@
+Configuring **multilayer switches (MLS)** depends on what you want to achieve—routing between VLANs, inter-VLAN routing, ACLs, or basic Layer 2 switching. I’ll give you a clear step-by-step guide for **basic multilayer switch setup**, assuming Cisco switches.
+
+---
+
+## **Step 1: Access the Switch**
+
+1. Connect via **console cable** or **SSH**.
+2. Enter privileged mode:
+
+```bash
+enable
+```
+
+3. Enter global configuration:
+
+```bash
+configure terminal
+```
+
+---
+
+## **Step 2: Configure VLANs**
+
+1. Create VLANs:
+
+```bash
+vlan 10
+ name Sales
+ exit
+vlan 20
+ name IT
+ exit
+```
+
+2. Assign switch ports to VLANs:
+
+```bash
+interface FastEthernet0/1
+ switchport mode access
+ switchport access vlan 10
+ exit
+interface FastEthernet0/2
+ switchport mode access
+ switchport access vlan 20
+ exit
+```
+
+---
+
+## **Step 3: Configure Layer 3 Interfaces (SVIs)**
+
+Multilayer switches can do **inter-VLAN routing** using Switch Virtual Interfaces (SVIs).
+
+```bash
+interface vlan 10
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+ exit
+
+interface vlan 20
+ ip address 192.168.20.1 255.255.255.0
+ no shutdown
+ exit
+```
+
+* **Note:** These IPs will act as **default gateways** for devices in those VLANs.
+
+---
+
+## **Step 4: Enable Routing**
+
+```bash
+ip routing
+```
+
+* This allows the switch to route between VLANs.
+
+---
+
+## **Step 5: Configure Trunk Ports (if connecting to other switches)**
+
+```bash
+interface FastEthernet0/24
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20
+ exit
+```
+
+* Trunks carry multiple VLANs between switches.
+
+---
+
+## **Step 6: Optional – Configure Default Route**
+
+If the switch needs to reach external networks:
+
+```bash
+ip route 0.0.0.0 0.0.0.0 192.168.10.254
+```
+
+* Replace `192.168.10.254` with the next-hop router IP.
+
+---
+
+## **Step 7: Verify Configuration**
+
+* **VLANs:** `show vlan brief`
+* **SVIs:** `show ip interface brief`
+* **Routing:** `show ip route`
+* **Trunk:** `show interfaces trunk`
+
+---
+
+### **Summary**
+
+1. Create VLANs.
+2. Assign ports to VLANs.
+3. Create SVIs for inter-VLAN routing.
+4. Enable `ip routing`.
+5. Configure trunk ports if connecting to other switches.
+6. Set default route if needed.
+7. Verify with `show` commands.
+
+---
+
+If you want, I can make a **diagram showing a multilayer switch with VLANs, SVIs, and trunk connections** — it makes understanding much easier.
+
+Do you want me to do that?
+
+
+
+
+
+
+No — you **don’t need to redo everything**. You can just **add the trunk port configuration** to your existing Multilayer Switch setup.
+
+Here’s how to safely do it:
+
+---
+
+### **1. Go to Privileged EXEC Mode**
+
+```bash
+Switch> enable
+Switch#
+```
+
+---
+
+### **2. Enter Global Configuration Mode**
+
+```bash
+configure terminal
+Switch(config)#
+```
+
+---
+
+### **3. Configure Uplink Ports as Trunks**
+
+Pick the ports you want to use as uplinks (for example, Fa0/5 and Fa0/6) and run:
+
+```bash
+interface FastEthernet0/5
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,29,30,40
+ no shutdown
+exit
+
+interface FastEthernet0/6
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,29,30,40
+ no shutdown
+exit
+```
+
+> This will **turn these ports into trunk ports** without affecting your existing VLANs, SVIs, or access ports.
+
+---
+
+### **4. Verify Trunks**
+
+```bash
+show interfaces trunk
+```
+
+* This will show which ports are trunks and which VLANs they carry.
+
+---
+
+### **5. Save Configuration**
+
+```bash
+end
+copy running-config startup-config
+```
+
+> Now your configuration, including trunk ports, is **saved** and persists after a reboot.
+
+---
+
+✅ **Key Point:**
+
+* You **don’t need to redo VLANs, SVIs, or access ports**.
+* Just configure the trunk ports and save — the rest of your setup stays intact.
+
+---
+
+If you want, I can write a **small updated snippet just for the trunk section** so you can paste it directly into your switch without touching anything else.
+
+Do you want me to do that?
+
+
+
+Ah! That explains a lot — the message **“native VLAN mismatch discovered”** is why the CLI isn’t letting your trunk come up properly. Let me break this down carefully and explain how to fix it.
+
+---
+
+## **1. What the Error Means**
+
+* On a Cisco switch, every **trunk port** has a **native VLAN**.
+* If the **native VLAN on the two sides of the trunk doesn’t match**, Cisco raises a **“native VLAN mismatch”** warning.
+* Example:
+
+```
+MLSW Fa0/5 native VLAN = 1
+AccessSwitch Fa0/24 native VLAN = 99
+```
+
+* This mismatch can **prevent proper VLAN traffic** and sometimes blocks trunk negotiation in simulators like Packet Tracer.
+
+---
+
+## **2. How to Fix It**
+
+### **Step A: Decide on a Native VLAN**
+
+* Usually, the **default VLAN 1** is used as native VLAN, or you can pick another unused VLAN.
+* For simplicity, let’s keep **native VLAN = 1**.
+
+---
+
+### **Step B: Set Native VLAN on Both Sides**
+
+#### On MLSW trunk port:
+
+```bash
+interface FastEthernet0/5
+ switchport mode trunk
+ switchport trunk native vlan 1
+ switchport trunk allowed vlan 10,20,29,30,40
+ no shutdown
+exit
+```
+
+#### On Access Switch trunk port:
+
+```bash
+interface FastEthernet0/24
+ switchport mode trunk
+ switchport trunk native vlan 1
+ switchport trunk allowed vlan 10,20,29,30,40
+ no shutdown
+exit
+```
+
+* **Important:** Both sides **must have the same native VLAN**.
+* After this, the “native mismatch” warning should disappear.
+
+---
+
+### **3. Verify Trunks**
+
+```bash
+show interfaces trunk
+```
+
+* Look for **native VLAN**, **allowed VLANs**, and **trunking status**.
+
+---
+
+### **4. Save Configuration**
+
+```bash
+end
+copy running-config startup-config
+```
+
+> Now your trunk ports are configured correctly and saved, without rewriting all other VLANs or SVIs.
+
+---
+
+✅ **Summary:**
+
+* “Native VLAN mismatch” is why the trunk wasn’t working.
+* Fix it by **explicitly setting the same native VLAN on both ends**.
+* You **don’t need to redo** VLANs or access ports.
+
+---
+
+If you want, I can write a **full updated trunk section for your MLSW and access switches** that fixes this native VLAN mismatch, ready to paste into Packet Tracer.
+
+Do you want me to do that?
+
+
+--if a port is showing and not letting to do work---
+
+configure terminal
+interface FastEthernet0/5   ! replace with the port causing issue
+ shutdown
+exit
